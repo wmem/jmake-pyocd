@@ -1,0 +1,15 @@
+{
+  "name": "jmake-pyocd",
+  "version": "0.1.0-dev.1",
+  "type": "module",
+  "exports": "./dist/index.js",
+  "files": [
+    "dist",
+    "native",
+    "LICENSE",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=24"
+  }
+}
