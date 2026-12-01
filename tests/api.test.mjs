@@ -4,7 +4,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
 import {spawnSync} from 'node:child_process';
-import {check,flash,verify,commands} from '../dist/index.js';
+import {check,flash,verify,probes,commands} from '../dist/index.js';
 const main=path.resolve(import.meta.dirname,'../../../bin/jmake.mjs');
 async function fixture(t){const dir=await fs.mkdtemp(path.join(os.tmpdir(),'jmake-pyocd-'));t.after(()=>fs.rm(dir,{recursive:true,force:true}));await fs.writeFile(path.join(dir,'image.bin'),Buffer.from([1,2,3,4]));return dir}
 const config={chip:'fixture-only',image:{file:'image.bin',format:'bin',address:0x8000000},memory:{start:0x8000000,size:4}};
@@ -27,4 +27,13 @@ test('真实install.modules/Command帮助/配置/--check，不连接设备',asyn
  let result=run(['install']);assert.equal(result.status,0,result.stderr);result=run(['pyocd','--help']);assert.equal(result.status,0,result.stderr);assert.match(result.stdout,/probe/);
  result=run(['pyocd','flash','--check','--json']);assert.equal(result.status,0,result.stdout+result.stderr);assert.equal(JSON.parse(result.stdout).status,'PASS');assert.equal(JSON.parse(result.stdout).operation,'check');
  result=run(['pyocd','flash','--address','134217729','--check','--json']);assert.notEqual(result.status,0);assert.equal(JSON.parse(result.stdout).status,'FAIL');
+});
+
+test('PY3 worker凭据同时校验请求ID、operation和所有操作的PASS状态',async t=>{
+ const dir=await fixture(t);
+ const fake=answer=>({projectDir:dir,async exec(_p,args){const request=JSON.parse(await fs.readFile(args[args.indexOf('--config')+1],'utf8'));return {code:0,stderr:'',stdout:'JMAKE_RESULT '+JSON.stringify({request_id:request.request_id,operation:args.at(-1),status:'PASS',...answer})}}});
+ await assert.rejects(flash(config,fake({operation:'reset'})),/请求身份或操作/);
+ await assert.rejects(probes({},fake({status:'FAIL'})),error=>error.result.status==='FAIL');
+ await assert.rejects(flash(config,fake({request_id:'historical'})),/请求身份或操作/);
+ assert.equal((await probes({},fake({probes:[]}))).status,'PASS');
 });

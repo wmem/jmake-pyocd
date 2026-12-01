@@ -67,7 +67,7 @@ async function runOperation(operation,config={},context={}){
  try{
   const result=await (context.exec?context.exec(python,['-B',fileURLToPath(new URL('../runtime/worker.py',import.meta.url)),'--config',request,operation],{cwd:projectDir,stdio:'pipe',signal:context.signal,allowFailure:true}):standaloneExec(python,['-B',fileURLToPath(new URL('../runtime/worker.py',import.meta.url)),'--config',request,operation],{cwd:projectDir,signal:context.signal}));
   const lines=result.stdout.trim().split('\n'),marker=lines.findLast(line=>line.startsWith('JMAKE_RESULT '));if(!marker)throw Error('Python worker 未返回本次操作结果：'+result.stderr.trim());
-  const answer=JSON.parse(marker.slice(13));if(answer.request_id!==requestId)throw Error('Python worker 返回了错误的请求身份');if(result.code!==0||operation!=='probes'&&answer.status!=='PASS')throw new PyOcdError(operation,answer,result.code||1);
+  const answer=JSON.parse(marker.slice(13));if(answer.request_id!==requestId||answer.operation!==operation)throw Error('Python worker 返回了错误的请求身份或操作');if(result.code!==0||answer.status!=='PASS')throw new PyOcdError(operation,answer,result.code||1);
   for(const line of lines)if(line&&!line.startsWith('JMAKE_RESULT '))context.log?.(line);return {...answer,operation,requestId};
  }catch(error){
   if(error instanceof PyOcdError)throw error;

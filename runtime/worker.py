@@ -205,7 +205,7 @@ def execute(config, operation, *, connector=None, programmer=None, segments_read
         connector = ConnectHelper
     if operation == "probes":
         probes = connector.get_all_connected_probes(blocking=False)
-        data = {"probes": [{"id": p.unique_id, "description": p.description} for p in probes]}
+        data = {"status": "PASS", "probes": [{"id": p.unique_id, "description": p.description} for p in probes]}
         print(json.dumps(data, ensure_ascii=False))
         return data
     if operation in ("flash", "readback", "verify", "check"):
