@@ -8,7 +8,7 @@ Linux 的 Jmake pyOCD 插件，提供 probes、flash、独立 verify、readback 
 
 ```js
 export const install = {
-  modules: {'@wmem/jmake-pyocd': '0.1.0'},
+  modules: {'@wmem/jmake-pyocd': '0.1.1'},
   pyocd: {} // 执行 jmake install 时自动安装 pyOCD SDK
 }
 ```
@@ -55,3 +55,5 @@ export const pyocd = {
 [任务路由](docs/agent/routes.md)按离线检查、worker、安装/API 定位源码和定点测试；完整开发命令为 `npm test`。当前既有证据在 `evidence/`，新版文档检查在 `docs/quality/`，离线手册在 `docs/preview/index.html`。MIT 授权见 `LICENSE`。
 
 维护任务从[任务路线](docs/agent/routes.md)进入；仓库约定和使用文档均归入 docs/。
+
+与 Core 的集成测试在本仓运行 `npm run test:core-integration`，可用 `JMAKE_ROOT` 指定 Core 源码目录，默认使用相邻的 `jmake` 仓。
