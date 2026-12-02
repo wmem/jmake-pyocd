@@ -1,0 +1,4 @@
+preview/
+**/*.log
+**/*.stdout
+**/*.stderr

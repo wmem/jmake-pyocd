@@ -52,3 +52,5 @@ jmake pyocd flash --check --json
 ## 测试与文档
 
 [任务路由](docs/agent/routes.md)按离线检查、worker、安装/API 定位源码和定点测试；完整开发命令为 `npm test`。当前既有证据在 `evidence/`，新版文档检查在 `docs/quality/`，离线手册在 `docs/preview/index.html`。MIT 授权见 `LICENSE`。
+
+维护任务从[任务路线](docs/agent/routes.md)进入；仓库约定和使用文档均归入 docs/。
