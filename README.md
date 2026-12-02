@@ -7,7 +7,7 @@ Linux 的 Jmake pyOCD 插件，提供 probes、flash、独立 verify、readback 
 先取得本包 tgz 并安装 Jmake。本工作区来源如下；其它机器请改成已取得文件的绝对路径。
 
 ```sh
-export JMAKE_PYOCD_TGZ="$(realpath /home/mem/work/project/common/tools/jmake/work/release/final/jmake-pyocd-0.1.0-dev.1.tgz)"
+export JMAKE_PYOCD_TGZ="$(realpath ../jmake-core/.cache/clean-release/jmake-pyocd-0.1.0-dev.1.tgz)"
 test -f "$JMAKE_PYOCD_TGZ"
 ```
 
