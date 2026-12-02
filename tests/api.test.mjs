@@ -5,7 +5,7 @@ import path from 'node:path';
 import os from 'node:os';
 import {spawnSync} from 'node:child_process';
 import {check,flash,verify,probes,commands} from '../dist/index.js';
-const main=path.resolve(import.meta.dirname,'../../../bin/jmake.mjs');
+const main=path.resolve(import.meta.dirname,'../../jmake-core/bin/jmake.mjs');
 async function fixture(t){const dir=await fs.mkdtemp(path.join(os.tmpdir(),'jmake-pyocd-'));t.after(()=>fs.rm(dir,{recursive:true,force:true}));await fs.writeFile(path.join(dir,'image.bin'),Buffer.from([1,2,3,4]));return dir}
 const config={chip:'fixture-only',image:{file:'image.bin',format:'bin',address:0x8000000},memory:{start:0x8000000,size:4}};
 test('PY1 JS与真实Python BIN校验，越界/空数据在pyOCD导入前拒绝',async t=>{
