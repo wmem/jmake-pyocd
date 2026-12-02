@@ -14,6 +14,6 @@
 
 定点离线验证可用 `node --test tests/api.test.mjs`；worker 状态机为 `python3 -m unittest discover -s tests -v`。它们不会证明实机通过。文档检查用 `python3 docs/quality/check.py`、`edoc validate`、`edoc build --workers 2`；不要为文档任务运行安装 pyOCD 或设备命令。
 
-完整工作区的 Core 当前参考为 `../../docs/reference/core.md`，公开类型源码为 `../../src/core/types.ts`；联合预览从 Jmake 的 API 入口查阅。独立包不要求父工程目录存在。
+完整工作区的 Core 当前参考为 `../jmake-core/docs/reference/core.md`，公开类型源码为 `../jmake-core/src/core/types.ts`；路径相对本插件仓根；Core与本插件各自生成独立预览。独立包不要求父工程目录存在。
 
 {% /section %}
