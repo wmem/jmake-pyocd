@@ -1,6 +1,6 @@
 {
-  "name": "jmake-pyocd",
-  "version": "0.1.0-dev.1",
+  "name": "@wmem/jmake-pyocd",
+  "version": "0.1.0",
   "type": "module",
   "exports": {
     ".": {
@@ -22,5 +22,13 @@
     "test": "python3 -B tests/test_worker.py && node --test tests/*.test.mjs"
   },
   "license": "MIT",
-  "types": "dist/index.d.ts"
+  "types": "dist/index.d.ts",
+  "repository": {
+    "type": "git",
+    "url": "git+ssh://git@github.com/wmem/jmake-pyocd.git"
+  },
+  "publishConfig": {
+    "registry": "https://registry.npmjs.org/",
+    "access": "public"
+  }
 }

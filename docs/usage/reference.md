@@ -8,7 +8,7 @@
 
 ## API 和配置
 
-`await use('jmake-pyocd')` 返回 execute、probes、flash、verify、readback、reset、check。调用例如 `await api.verify(config, ctx)`；普通 Node 调用可以提供 `{projectDir, signal}`，或完整 Jmake Context。执行结果来自本次 Python worker，不读取历史报告冒充成功。失败抛出 PyOcdError，result 包含本次 request_id、阶段、attempts、段范围、探针及报告路径（已进入设备阶段时）；取消或响应丢失单列 CANCELLED/UNKNOWN，不能把报告中的物理状态冒充本次 API 成功。
+`await use('@wmem/jmake-pyocd')` 返回 execute、probes、flash、verify、readback、reset、check。调用例如 `await api.verify(config, ctx)`；普通 Node 调用可以提供 `{projectDir, signal}`，或完整 Jmake Context。执行结果来自本次 Python worker，不读取历史报告冒充成功。失败抛出 PyOcdError，result 包含本次 request_id、阶段、attempts、段范围、探针及报告路径（已进入设备阶段时）；取消或响应丢失单列 CANCELLED/UNKNOWN，不能把报告中的物理状态冒充本次 API 成功。
 
 | 字段 | 行为 |
 | --- | --- |

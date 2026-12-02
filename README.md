@@ -1,22 +1,34 @@
 # jmake-pyocd
 
-Linux 的 Jmake pyOCD 插件，提供 probes、flash、独立 verify、readback 和 reset。普通导入和帮助不连接设备；`--check` 只解析镜像和地址范围，不导入 pyOCD 或打开探针。需要 Node.js 24、Python 3；实际设备操作还需明确准备目标与探针。
+Linux 的 Jmake pyOCD 插件，提供 probes、flash、独立 verify、readback 和 reset。
 
-## 快速配置
+## 安装插件
 
-先取得本包 tgz 并安装 Jmake。本工作区来源如下；其它机器请改成已取得文件的绝对路径。
-
-```sh
-export JMAKE_PYOCD_TGZ="$(realpath ../jmake-core/.cache/clean-release/jmake-pyocd-0.1.0-dev.1.tgz)"
-test -f "$JMAKE_PYOCD_TGZ"
-```
-
-在 `jmake.js` 声明来源及真实目标参数。`image.file`、chip、memory 必须替换成产品事实；BIN 的 address 不能省略。
+在 Linux 工程中准备 Node.js 24+、[Jmake CLI](https://github.com/wmem/jmake-core#readme) 和 Python 3.11+（可用 `uv` 或 `venv/pip`），在 `jmake.js` 中声明：
 
 ```js
 export const install = {
-  modules: {'jmake-pyocd': process.env.JMAKE_PYOCD_TGZ}
+  modules: {'@wmem/jmake-pyocd': '0.1.0'},
+  pyocd: {} // 执行 jmake install 时自动安装 pyOCD SDK
 }
+```
+
+在工程根目录运行 `jmake install`，插件会准备项目专用的 pyOCD 环境。也可将版本值换成 Git 来源 `git+ssh://git@github.com/wmem/jmake-pyocd.git` 或本地 tgz 的绝对路径。
+
+## 确认芯片支持并安装芯片包
+
+1. 运行 `jmake pyocd targets` 查看当前可用目标。找到你的芯片时，直接将列表中的目标名填入 `pyocd.chip`。
+2. 如果列表中没有你的芯片，按实际型号查找厂商的芯片支持包（DFP）。例如 `jmake pyocd pack find stm32l073`。首次查找可能联网下载索引。
+3. 确认匹配的厂商和型号后，运行 `jmake pyocd pack install stm32l073` 下载并安装对应芯片包。
+4. 再次运行 `jmake pyocd targets`，确认目标名已出现。`jmake pyocd pack show` 可查看已安装的包及其版本。
+
+这些命令可以在连接探针或配置芯片之前执行。pyOCD 按当前用户管理芯片包；仅在 `jmake.js` 填写芯片型号不会触发下载。[pyOCD 目标支持文档](https://pyocd.io/docs/target_support.html)
+
+## 检查镜像与操作设备
+
+在同一个 `jmake.js` 中配置实际目标、镜像和地址范围：
+
+```js
 export const pyocd = {
   chip: 'your-pyocd-target',
   image: {file: 'build/app.bin', format: 'bin', address: 0x08000000},
@@ -24,24 +36,13 @@ export const pyocd = {
   frequency: 1000000,
   verify: true
 }
-export default () => {}
 ```
 
-## 执行命令
-
-以下只安装 JS 模块并做离线检查，不连接板卡：
-
-```sh
-jmake install
-jmake pyocd --help
-jmake pyocd flash --check --json
-```
-
-实际设备命令为 `jmake pyocd probes|flash|verify|readback|reset`。要准备项目私有 Python 环境，在 install 域显式增加 `pyocd:{}`，再执行 install；它用已有 uv 或 Python venv/pip 和随包 requirements.lock，不改系统 Python。普通命令不安装 Python 包。
+`jmake pyocd flash --check --json` 离线检查镜像和地址，无需芯片包。设备操作包括 `probes`、`flash`、`verify`、`readback` 和 `reset`，运行 `jmake pyocd --help` 可查看命令选项。
 
 ## API 与限制
 
-`await use('jmake-pyocd')` 返回 `execute/probes/flash/verify/readback/reset/check`；例如 `await api.verify(config,ctx)`。verify/readback 必须 attach，不 halt、复位或编程；flash 默认 halt 且实际读回验证，`verify:false` 才显式关闭。地址段、探针选择、重试频率、缓存和取消结果详见[配置参考](docs/usage/reference.md)。
+`await use('@wmem/jmake-pyocd')` 返回 `execute/probes/flash/verify/readback/reset/check`；例如 `await api.verify(config,ctx)`。verify/readback 必须 attach，不 halt、复位或编程；flash 默认 halt 且实际读回验证，`verify:false` 才显式关闭。地址段、探针选择、重试频率、缓存和取消结果详见[配置参考](docs/usage/reference.md)。
 
 本包首版限 Linux。FakeConnector/状态机、离线镜像检查和真实 SDK 接口核对不代表物理探针通过；真实编程/读回/断线验收仍 **E BLOCKED**。设备操作是主动 Command/API，不放入文件 Rule。
 

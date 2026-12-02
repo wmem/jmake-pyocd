@@ -38,13 +38,19 @@ async function normalize(operation,source,context={}){
   worker.artifacts[format]=path.resolve(projectDir,image.file);
   if(format==='bin')worker.download={format:'bin',artifact:'bin',address:integer(image.address,'image.address')};
  }
- let python=config.python;
- if(python===undefined){
-  const venv=path.join(projectDir,'.jmake/pyocd');
-  try{const state=JSON.parse(await fs.readFile(path.join(venv,'runtime.json'),'utf8'));if(state.status!=='ready')throw Error('项目 pyocd runtime 未就绪，请运行 jmake install');python=path.join(venv,'bin/python3')}
-  catch(error){if(error.code!=='ENOENT')throw error;python='python3'}
+ return {worker,python:await runtimePython(projectDir,config.python),projectDir};
+}
+async function runtimePython(projectDir, configuredPython) {
+ if (configuredPython !== undefined) return configuredPython;
+ const venv = path.join(projectDir, '.jmake/pyocd');
+ try {
+  const state = JSON.parse(await fs.readFile(path.join(venv, 'runtime.json'), 'utf8'));
+  if (state.status !== 'ready') throw Error('项目 pyocd runtime 未就绪，请运行 jmake install');
+  return path.join(venv, 'bin/python3');
+ } catch (error) {
+  if (error.code === 'ENOENT') return 'python3';
+  throw error;
  }
- return {worker,python,projectDir};
 }
 async function standaloneExec(program,args,{cwd,signal}){
  signal?.throwIfAborted();return new Promise((resolve,reject)=>{
@@ -83,8 +89,34 @@ export const verify=(config,context)=>execute('verify',config,context);
 export const readback=(config,context)=>execute('readback',config,context);
 export const reset=(config,context)=>execute('reset',config,context);
 export const check=(config,context)=>execute('check',config,context);
-export const commands={pyocd:{summary:'Linux pyOCD 探针、烧录、真实验证、读回与复位',configKey:'pyocd',options:{probe:{type:'string'},image:{type:'string'},address:{type:'number'},frequency:{type:'number'},verify:{type:'boolean'},check:{type:'boolean'}},async run(ctx,config={}){
- const operation=ctx.args[0];if(ctx.args.length!==1||!operations.includes(operation))throw Error('用法：jmake pyocd probes|flash|verify|readback|reset [--check]');
+const packUsage = 'jmake pyocd targets | pack show | pack find <型号> | pack install <型号>';
+async function runPackCommand(ctx, config) {
+ const [command, action, part] = ctx.args;
+ if (Object.keys(ctx.options).some(key => key !== 'json')) throw Error('芯片包命令仅支持 --json');
+ let args;
+ if (command === 'targets' && ctx.args.length === 1) {
+  args = ['list', '--targets'];
+ } else if (command === 'pack' && action === 'show' && ctx.args.length === 2) {
+  args = ['pack', 'show'];
+ } else if (command === 'pack' && ['find', 'install'].includes(action) && ctx.args.length === 3 && part.trim() && !part.startsWith('-')) {
+  args = ['pack', action, part];
+ } else {
+  throw Error('用法：' + packUsage);
+ }
+ const cwd = ctx.paths.projectDir;
+ const python = await runtimePython(cwd, config.python);
+ const result = await ctx.exec(python, ['-m', 'pyocd', ...args], {cwd, stdio:'pipe', signal:ctx.signal, allowFailure:true});
+ if (result.stderr) process.stderr.write(result.stderr);
+ if (!ctx.options.json && result.stdout) ctx.log(result.stdout.trimEnd());
+ if (result.code !== 0 && result.stderr.includes('No module named pyocd')) {
+  throw Error('缺少 pyOCD SDK，请在 jmake.js 中配置 install.pyocd = {} 后运行 jmake install');
+ }
+ return {kind:'jmake.command-result', code:result.code, data:{output:result.stdout.trimEnd(), diagnostics:result.stderr.trimEnd()}};
+}
+export const commands={pyocd:{summary:'pyOCD probes/flash/verify/readback/reset；芯片支持：' + packUsage,configKey:'pyocd',options:{probe:{type:'string'},image:{type:'string'},address:{type:'number'},frequency:{type:'number'},verify:{type:'boolean'},check:{type:'boolean'}},async run(ctx,config={}){
+ const operation=ctx.args[0];
+ if(operation==='targets'||operation==='pack')return runPackCommand(ctx,config);
+ if(ctx.args.length!==1||!operations.includes(operation))throw Error('用法：jmake pyocd probes|flash|verify|readback|reset [--check]；芯片支持：'+packUsage);
  const base=config.settings?{...config,...await config.settings(ctx)}:{...config};delete base.settings;let merged={...base};for(const key of ['probe','frequency','verify'])if(ctx.options[key]!==undefined)merged[key]=ctx.options[key];if(ctx.options.image!==undefined||ctx.options.address!==undefined)merged.image={...(typeof base.image==='string'?{file:base.image}:base.image),...(ctx.options.image!==undefined?{file:ctx.options.image}:{}),...(ctx.options.address!==undefined?{address:ctx.options.address}:{})};
  if(ctx.options.check&&!['flash','verify','readback'].includes(operation))throw Error('--check 只适用镜像操作');try{const result=await execute(ctx.options.check?'check':operation,merged,ctx);if(!ctx.options.json)ctx.log(JSON.stringify(result,null,2));return result}
  catch(error){if(!(error instanceof PyOcdError))throw error;process.stderr.write(error.message+'\n');return {kind:'jmake.command-result',code:error.code,data:{...error.result,operation:error.operation,error:error.message}}}
