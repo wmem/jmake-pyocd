@@ -1,10 +1,17 @@
 # jmake-pyocd
 
-Linux 的 Jmake pyOCD 插件，提供 probes、flash、独立 verify、readback 和 reset。
+Linux 的 Jmake pyOCD 插件，提供芯片支持查询、芯片包安装、离线镜像检查，以及 probes、flash、独立 verify、readback 和 reset。需要 Node.js 24 和 Python 3.11+，设备操作还需要相应探针、权限和目标支持。
+
+| 想做什么 | 入口 | 详细说明 |
+| --- | --- | --- |
+| 准备私有 Python 环境 | `install.pyocd`、`jmake install` | [安装器参数](docs/usage/reference.md#python-环境) |
+| 确认芯片支持或补装芯片包 | `targets`、`pack show/find/install` | [命令与芯片包](docs/usage/reference.md#命令与芯片包) |
+| 不连接设备地检查镜像 | `flash/verify/readback --check` 或 `check()` | [操作与配置](docs/usage/reference.md#api-和配置) |
+| 选择探针、烧录、校验、读回或复位 | `probes/flash/verify/readback/reset` | [配置、结果与边界](docs/usage/reference.md) |
 
 ## 安装插件
 
-在 Linux 工程中准备 Node.js 24+、[Jmake CLI](https://github.com/wmem/jmake-core#readme) 和 Python 3.11+（可用 `uv` 或 `venv/pip`），在 `jmake.js` 中声明：
+在 Linux 工程中准备 Node.js 24+、[Jmake CLI](https://github.com/wmem/jmake#readme) 和 Python 3.11+（可用 `uv` 或 `venv/pip`），在 `jmake.js` 中声明：
 
 ```js
 export const install = {
