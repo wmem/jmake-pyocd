@@ -5,6 +5,9 @@ export interface PyOCDConfig {
  pyocd?:Record<string,unknown>;reportDir?:string;python?:string;lockNamespace?:string;
  settings?:(context:ExecutionContext)=>Partial<PyOCDConfig>|Promise<Partial<PyOCDConfig>>;
 }
+export interface PyOCDProjectConfig extends PyOCDConfig {downloads?:Record<string,PyOCDConfig>}
+/** 只选择配置；不执行 settings 或设备操作。无名称且只有一项时自动选择。 */
+export function selectDownload(config:PyOCDProjectConfig,name?:string):PyOCDConfig;
 export interface ExecutionContext {paths?:{projectDir:string};projectDir?:string;signal?:AbortSignal;log?:(message:string)=>void;withProjectLock?<T>(fn:()=>T|Promise<T>):Promise<T>;exec?:(program:string,args:string[],options?:{cwd?:string;env?:Record<string,string>;stdio?:'inherit'|'pipe';signal?:AbortSignal})=>Promise<{code:number;stdout:string;stderr:string}>}
 export interface OperationResult {status?:'PASS'|'FAIL';operation:string;attempts?:Record<string,unknown>[];segments?:Array<{address:number;size:number}>;probes?:Array<{id:string;description:string}>;[key:string]:unknown}
 export function execute(operation:'probes'|'flash'|'verify'|'readback'|'reset'|'check',config?:PyOCDConfig,context?:ExecutionContext):Promise<OperationResult>;

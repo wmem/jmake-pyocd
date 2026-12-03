@@ -7,7 +7,7 @@ Linux 的 Jmake pyOCD 插件，提供芯片支持查询、芯片包安装、离�
 | 准备私有 Python 环境 | `install.pyocd`、`jmake install` | [安装器参数](docs/usage/reference.md#python-环境) |
 | 确认芯片支持或补装芯片包 | `targets`、`pack show/find/install` | [命令与芯片包](docs/usage/reference.md#命令与芯片包) |
 | 不连接设备地检查镜像 | `flash/verify/readback --check` 或 `check()` | [操作与配置](docs/usage/reference.md#api-和配置) |
-| 选择探针、烧录、校验、读回或复位 | `probes/flash/verify/readback/reset` | [配置、结果与边界](docs/usage/reference.md) |
+| 选择探针、烧录、校验、读回或复位 | `flash [名称]`、`pyocd probes/flash/verify/readback/reset` | [配置、结果与边界](docs/usage/reference.md) |
 
 ## 安装插件
 
@@ -15,7 +15,7 @@ Linux 的 Jmake pyOCD 插件，提供芯片支持查询、芯片包安装、离�
 
 ```js
 export const install = {
-  modules: {'@wmem/jmake-pyocd': '0.1.1'},
+  modules: {'@wmem/jmake-pyocd': '0.2.0'},
   pyocd: {} // 执行 jmake install 时自动安装 pyOCD SDK
 }
 ```
@@ -47,9 +47,34 @@ export const pyocd = {
 
 `jmake pyocd flash --check --json` 离线检查镜像和地址，无需芯片包。设备操作包括 `probes`、`flash`、`verify`、`readback` 和 `reset`，运行 `jmake pyocd --help` 可查看命令选项。
 
+## 按名称选择下载
+
+需要保留 product、app 等多套下载时，将每个镜像放在 pyocd.downloads 中；公共 chip、memory、探针和频率由各项继承：
+
+```js
+export const pyocd = {
+  chip: 'your-pyocd-target',
+  memory: {start: 0x08000000, size: 0x100000},
+  downloads: {
+    product: {image: {file: 'build/product.bin', address: 0x08000000}},
+    app: {image: {file: 'build/app.bin', address: 0x08010000}}
+  }
+}
+```
+
+```sh
+jmake flash product --check
+jmake flash product
+jmake flash app
+```
+
+只有一项下载时可以直接 `jmake flash`；多项时必须指定名称，未知名称会列出可选项，每次只执行一项。`jmake pyocd flash/verify/readback [名称]` 使用相同规则，原有单镜像配置仍可使用。安装插件后自动提供 flash 命令，工程中已有同名 Task 时须移除或改名，Core 会明确报冲突。
+
+参数覆盖、settings 和普通 API 选择见[命名下载参考](docs/usage/reference.md#命名下载与直接-flash)。
+
 ## API 与限制
 
-`await use('@wmem/jmake-pyocd')` 返回 `execute/probes/flash/verify/readback/reset/check`；例如 `await api.verify(config,ctx)`。verify/readback 必须 attach，不 halt、复位或编程；flash 默认 halt 且实际读回验证，`verify:false` 才显式关闭。地址段、探针选择、重试频率、缓存和取消结果详见[配置参考](docs/usage/reference.md)。
+`await use('@wmem/jmake-pyocd')` 返回 `selectDownload/execute/probes/flash/verify/readback/reset/check`；例如 `await api.verify(config,ctx)`。verify/readback 必须 attach，不 halt、复位或编程；flash 默认 halt 且实际读回验证，`verify:false` 才显式关闭。地址段、探针选择、重试频率、缓存和取消结果详见[配置参考](docs/usage/reference.md)。
 
 本包首版限 Linux。FakeConnector/状态机、离线镜像检查和真实 SDK 接口核对不代表物理探针通过；真实编程/读回/断线验收仍 **E BLOCKED**。设备操作是主动 Command/API，不放入文件 Rule。
 

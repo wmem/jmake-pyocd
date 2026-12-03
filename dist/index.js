@@ -113,14 +113,53 @@ async function runPackCommand(ctx, config) {
  }
  return {kind:'jmake.command-result', code:result.code, data:{output:result.stdout.trimEnd(), diagnostics:result.stderr.trimEnd()}};
 }
-export const commands={pyocd:{summary:'pyOCD probes/flash/verify/readback/reset；芯片支持：' + packUsage,configKey:'pyocd',options:{probe:{type:'string'},image:{type:'string'},address:{type:'number'},frequency:{type:'number'},verify:{type:'boolean'},check:{type:'boolean'}},async run(ctx,config={}){
- const operation=ctx.args[0];
- if(operation==='targets'||operation==='pack')return runPackCommand(ctx,config);
- if(ctx.args.length!==1||!operations.includes(operation))throw Error('用法：jmake pyocd probes|flash|verify|readback|reset [--check]；芯片支持：'+packUsage);
- const base=config.settings?{...config,...await config.settings(ctx)}:{...config};delete base.settings;let merged={...base};for(const key of ['probe','frequency','verify'])if(ctx.options[key]!==undefined)merged[key]=ctx.options[key];if(ctx.options.image!==undefined||ctx.options.address!==undefined)merged.image={...(typeof base.image==='string'?{file:base.image}:base.image),...(ctx.options.image!==undefined?{file:ctx.options.image}:{}),...(ctx.options.address!==undefined?{address:ctx.options.address}:{})};
- if(ctx.options.check&&!['flash','verify','readback'].includes(operation))throw Error('--check 只适用镜像操作');try{const result=await execute(ctx.options.check?'check':operation,merged,ctx);if(!ctx.options.json)ctx.log(JSON.stringify(result,null,2));return result}
- catch(error){if(!(error instanceof PyOcdError))throw error;process.stderr.write(error.message+'\n');return {kind:'jmake.command-result',code:error.code,data:{...error.result,operation:error.operation,error:error.message}}}
-}}};
+const imageOperations=new Set(['flash','verify','readback']);
+const object=value=>value!==null&&typeof value==='object'&&!Array.isArray(value);
+function downloadSelection(source={},name){
+ if(!object(source))throw Error('pyocd 配置必须是对象');
+ if(name!==undefined&&(typeof name!=='string'||!/^[A-Za-z0-9_][A-Za-z0-9_.-]*$/.test(name)))throw Error('非法下载名称 '+String(name));
+ const {downloads,...common}=source;
+ if(downloads===undefined){if(name!==undefined)throw Error('未配置 pyocd.downloads，无法选择 '+name);return {config:common};}
+ if(!object(downloads)||![Object.prototype,null].includes(Object.getPrototypeOf(downloads)))throw Error('pyocd.downloads 必须是命名配置对象');
+ const names=Object.keys(downloads);
+ if(!names.length)throw Error('pyocd.downloads 至少需要一项下载配置');
+ for(const key of names){
+  if(!/^[A-Za-z0-9_][A-Za-z0-9_.-]*$/.test(key))throw Error('非法下载名称 '+key);
+  if(!object(downloads[key]))throw Error('下载配置 '+key+' 必须是对象');
+  if(Object.hasOwn(downloads[key],'downloads'))throw Error('下载配置不能嵌套 downloads：'+key);
+ }
+ if(name===undefined&&names.length!==1)throw Error('请指定下载名称，可选：'+names.join(', '));
+ const selected=name??names[0];
+ if(!Object.hasOwn(downloads,selected))throw Error('未知下载名称 '+selected+'，可选：'+names.join(', '));
+ return {config:{...common,...downloads[selected]},name:selected};
+}
+/** 只选择和合并声明，不求值 settings、不读取镜像或连接设备。 */
+export function selectDownload(config,name){return downloadSelection(config,name).config;}
+const operationOptions={probe:{type:'string'},image:{type:'string'},address:{type:'number'},frequency:{type:'number'},verify:{type:'boolean'},check:{type:'boolean'}};
+async function runDeviceCommand(ctx,source,operation,name){
+ const selected=imageOperations.has(operation)?downloadSelection(source,name):{config:source};
+ const config=selected.config;
+ const base=config.settings?{...config,...await config.settings(ctx)}:{...config};delete base.settings;
+ const merged={...base};
+ for(const key of ['probe','frequency','verify'])if(ctx.options[key]!==undefined)merged[key]=ctx.options[key];
+ if(ctx.options.image!==undefined||ctx.options.address!==undefined)merged.image={...(typeof base.image==='string'?{file:base.image}:base.image),...(ctx.options.image!==undefined?{file:ctx.options.image}:{}),...(ctx.options.address!==undefined?{address:ctx.options.address}:{})};
+ if(ctx.options.check&&!imageOperations.has(operation))throw Error('--check 只适用镜像操作');
+ const label=selected.name===undefined?{}:{download:selected.name};
+ try{const result={...await execute(ctx.options.check?'check':operation,merged,ctx),...label};if(!ctx.options.json)ctx.log(JSON.stringify(result,null,2));return result;}
+ catch(error){if(!(error instanceof PyOcdError))throw error;process.stderr.write(error.message+'\n');return {kind:'jmake.command-result',code:error.code,data:{...error.result,...label,operation:error.operation,error:error.message}};}
+}
+export const commands={
+ flash:{summary:'烧录 pyocd.downloads 中指定镜像；只有一项时可省略名称',configKey:'pyocd',options:operationOptions,async run(ctx,config={}){
+  if(ctx.args.length>1)throw Error('用法：jmake flash [下载名称] [--check]');
+  return runDeviceCommand(ctx,config,'flash',ctx.args[0]);
+ }},
+ pyocd:{summary:'pyOCD probes/flash/verify/readback/reset；芯片支持：'+packUsage,configKey:'pyocd',options:operationOptions,async run(ctx,config={}){
+  const operation=ctx.args[0];
+  if(operation==='targets'||operation==='pack')return runPackCommand(ctx,config);
+  if(!operations.includes(operation)||ctx.args.length<1||ctx.args.length>(imageOperations.has(operation)?2:1))throw Error('用法：jmake pyocd flash|verify|readback [下载名称] [--check]；probes|reset；芯片支持：'+packUsage);
+  return runDeviceCommand(ctx,config,operation,ctx.args[1]);
+ }}
+};
 
 async function noLinks(file){let current=path.parse(file).root;for(const part of file.slice(current.length).split(path.sep)){current=path.join(current,part);try{if((await fs.lstat(current)).isSymbolicLink())throw Error(`pyocd 安装路径不能重定向：${current}`)}catch(error){if(error.code==='ENOENT')return;throw error}}}
 export async function prepareRuntime(config={},ctx){

@@ -28,6 +28,7 @@
 | `jmake pyocd pack find <型号>` | 查询匹配的支持包；首次可能联网下载索引 |
 | `jmake pyocd pack install <型号>` | 下载并安装匹配的支持包；安装后用 targets 确认目标名 |
 | `jmake pyocd probes` | 枚举连接的探针，不要求 chip |
+| `jmake flash [名称]` | 烧录命名下载；downloads 只有一项时可省略名称，支持 --check |
 | `jmake pyocd flash --check` | 离线解析镜像和检查地址；verify/readback 也支持 --check |
 | `jmake pyocd flash` | 编程，默认 halt、sector erase，并实际读回验证 |
 | `jmake pyocd verify` | attach 后读取镜像对应段并比较，不编程、不复位、不 halt |
@@ -36,15 +37,44 @@
 
 芯片包命令只接受其位置参数和 `--json`；它们使用顶层 `pyocd.python`，不求值 settings。`--json` 返回 `{output, diagnostics}` 文本包装，并沿用 pyOCD 子命令退出码，不把 SDK 的文本输出转换成目标或芯片包对象数组。
 
+## 命名下载与直接 flash
+
+pyocd.downloads 是名称到单镜像配置的映射，完整例子见 [README](../../README.md#按名称选择下载)。名称以 ASCII 字母、数字或下划线开头，后续可含字母、数字、下划线、点和连字符；精确匹配，不支持 Glob。
+
+| 配置和调用 | 选择结果 |
+| --- | --- |
+| downloads 只有一项，运行 `jmake flash` | 自动选择该项 |
+| 多项，运行 `jmake flash product` | 只执行 product |
+| 多项且未给名称 | 执行前报错，列出可选名称 |
+| 未知名称、额外位置参数或空/非法 downloads | 执行前报错，不启动 worker |
+| 原有顶层 image，未声明 downloads | 保持单镜像操作，可使用 `jmake flash` 或原 pyocd flash 命令 |
+
+`jmake pyocd flash/verify/readback [名称]` 共用同一选择规则；`--check` 只做所选镜像的离线检查。不读取未选中项的镜像，也不会自动依次烧录所有项。probes/reset 与 targets/pack 的原有参数合同保持不变。
+
+配置按公共字段 → 命名项 → 生效的 settings(ctx) → CLI 参数覆盖。嵌套 image、memory、pyocd 对象按整项替换，不进行隐式深合并；命名项需要覆盖这些对象时应给出完整值。命名项声明 settings 时替代公共 settings，只求值生效函数一次。CLI 对 image/address 的覆盖仍沿用原有逐字段行为。
+
+普通 API 可调用 `selectDownload(projectConfig, name?)` 取得合并后的 PyOCDConfig，再交给 flash/verify/readback/check。选择函数是同步的，只选择和合并声明，不求值 settings、不读取镜像或连接探针；它与命令使用相同的单项默认和错误规则。
+
+```js
+const api = await use('@wmem/jmake-pyocd')
+const selected = api.selectDownload(pyocd, 'product')
+await api.flash(selected, ctx)
+```
+
+此片段中的 pyocd 是工程配置，ctx 是当前 Jmake Context。命名操作的 CLI 结果增加 download 字段，便于核对所选名称；普通操作 API 的结果保持原结构。报告继续使用请求 UUID 隔离，不合并不同下载请求。
+
+新增的 flash 命令由已安装插件提供，不需要工程手写 Task。已有同名 Task/其他插件命令时，Core 会列出冲突来源；应显式移除或改名，不会覆盖用户定义。
+
 ## API 和配置
 
-公开 `execute(operation, config, context)` 及 `probes/flash/verify/readback/reset/check(config, context)` 返回 Promise。execute 的 operation 为相应名称；芯片包管理通过上述 CLI 提供，没有同名 targets/pack 普通 API。
+配置类型分为单次操作 PyOCDConfig 和带 downloads 的 PyOCDProjectConfig。公开 `execute(operation, config, context)` 及 `probes/flash/verify/readback/reset/check(config, context)` 返回 Promise。execute 的 operation 为相应名称；芯片包管理通过上述 CLI 提供，没有同名 targets/pack 普通 API。
 
 Jmake 工程中使用 `await use('@wmem/jmake-pyocd')`；普通 Node 程序从包入口导入，可传 `{projectDir, signal}` 或完整 Jmake Context。所有相对镜像和报告路径以工程目录解释。
 
 | 顶层 pyocd 字段 | 类型、默认值和规则 |
 | --- | --- |
 | `chip` | 目标名字符串；除 probes 和芯片包命令外必填，离线 check 也需要名称但不验证 SDK 支持 |
+| `downloads` | 仅工程配置；`Record<string, PyOCDConfig>`，各项一个镜像，选择规则见上文 |
 | `image` | 路径字符串或 `{file, format?, address?}`；.bin 默认按 BIN，其余默认 ELF；BIN 必须给 address |
 | `memory` | `{start, size}`，镜像操作必填；start 非负，size 正，全部段须处于范围内 |
 | `probe` | 可选 ID 子串，按不区分大小写的子串匹配；最终须恰好一个探针 |

@@ -6,7 +6,7 @@
 
 | 任务 | 文档 | 源码 | 准确测试 |
 | --- | --- | --- | --- |
-| ESM API、配置/命令覆盖、请求身份 | [配置与结果](../usage/reference.md) | `dist/index.js`（本包公开入口为直接 JS，非待手改生成物） | `tests/api.test.mjs` |
+| ESM API、downloads/直接 flash、配置覆盖、请求身份 | [配置与结果](../usage/reference.md) | `dist/index.js`（本包公开入口为直接 JS，非待手改生成物） | `tests/api.test.mjs`、`tests/downloads.test.mjs` |
 | 芯片支持查询、芯片包显示/查找/安装 | [命令与芯片包](../usage/reference.md#命令与芯片包) | `dist/index.js` 的 runPackCommand | `tests/api.test.mjs` |
 | ELF/BIN 段和范围检查 | [README](../../README.md)、[参考](../usage/reference.md) | `runtime/worker.py` | `tests/test_worker.py` 的 elf/bin boundary 用例、`tests/api.test.mjs` 的 PY1 |
 | flash 重试、独立 verify/readback、缓存 | [参考](../usage/reference.md) | `runtime/worker.py` | `tests/test_worker.py` 的 flash/verify/readback 测试 |
